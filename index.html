@@ -1,0 +1,771 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>POISON / NATURAL — Player</title>
+  <style>
+    :root{
+      --bg0:#07090a;
+      --bg1:#0b1210;
+      --ink:#eaf3ee;
+      --muted:#93a99c;
+      --accent:#8cffb8;
+      --warn:#ff5b7a;
+      --glass: rgba(255,255,255,.06);
+      --glass2: rgba(255,255,255,.10);
+      --shadow: 0 18px 60px rgba(0,0,0,.55);
+      --radius: 22px;
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      color:var(--ink);
+      background:
+        radial-gradient(1200px 700px at 20% 0%, rgba(140,255,184,.14), transparent 55%),
+        radial-gradient(900px 600px at 90% 30%, rgba(255,91,122,.12), transparent 55%),
+        radial-gradient(1100px 900px at 50% 110%, rgba(120,200,255,.10), transparent 60%),
+        linear-gradient(180deg, var(--bg0), var(--bg1));
+      overflow-x:hidden;
+    }
+
+    .wrap{
+      min-height:100%;
+      display:grid;
+      place-items:center;
+      padding:18px;
+    }
+
+    .card{
+      width:min(980px, 100%);
+      border-radius: var(--radius);
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+      border:1px solid rgba(255,255,255,.10);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+      position:relative;
+    }
+
+    .top{
+      padding:20px 20px 10px 20px;
+      display:flex;
+      gap:16px;
+      align-items:flex-start;
+      justify-content:space-between;
+      position:relative;
+      z-index:2;
+    }
+
+    .title{
+      display:flex;
+      flex-direction:column;
+      gap:6px;
+      min-width: 240px;
+    }
+    .title h1{
+      margin:0;
+      font-size: clamp(20px, 3.2vw, 34px);
+      letter-spacing:.4px;
+      line-height:1.05;
+    }
+    .title .sub{
+      color: var(--muted);
+      font-size: 13px;
+      letter-spacing:.2px;
+    }
+
+    .pillRow{
+      display:flex;
+      flex-wrap:wrap;
+      gap:8px;
+      justify-content:flex-end;
+      align-items:center;
+    }
+    .pill{
+      font-size:12px;
+      padding:7px 10px;
+      border-radius:999px;
+      background: rgba(0,0,0,.22);
+      border:1px solid rgba(255,255,255,.10);
+      color: rgba(234,243,238,.88);
+      backdrop-filter: blur(8px);
+      user-select:none;
+    }
+    .pill.good{ border-color: rgba(140,255,184,.25); }
+    .pill.bad{ border-color: rgba(255,91,122,.25); }
+
+    .stage{
+      position:relative;
+      padding: 10px 14px 18px 14px;
+      z-index:1;
+    }
+
+    .hud{
+      display:grid;
+      grid-template-columns: 1.2fr .8fr;
+      gap:14px;
+      padding: 12px 12px 0 12px;
+    }
+
+    @media (max-width: 820px){
+      .hud{ grid-template-columns: 1fr; }
+      .pillRow{ justify-content:flex-start; }
+    }
+
+    .panel{
+      background: rgba(0,0,0,.18);
+      border:1px solid rgba(255,255,255,.10);
+      border-radius: 18px;
+      overflow:hidden;
+    }
+
+    /* VISUALIZER CANVAS + SVG OVERLAY */
+    .viz{
+      position:relative;
+      height: min(52vh, 420px);
+      min-height: 280px;
+    }
+    canvas{
+      width:100%;
+      height:100%;
+      display:block;
+    }
+    .overlay{
+      position:absolute;
+      inset:0;
+      pointer-events:none;
+      opacity:.95;
+    }
+
+    /* CONTROLS */
+    .controls{
+      padding: 14px 14px 12px 14px;
+      display:grid;
+      gap:12px;
+    }
+    .row{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      flex-wrap:wrap;
+    }
+    button{
+      appearance:none;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      color: var(--ink);
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-weight: 650;
+      letter-spacing:.2px;
+      cursor:pointer;
+      transition: transform .08s ease, background .2s ease, border-color .2s ease;
+    }
+    button:active{ transform: translateY(1px) scale(.99); }
+    button:hover{ background: rgba(255,255,255,.09); border-color: rgba(255,255,255,.18); }
+
+    .btnPlay{
+      padding: 10px 14px;
+      display:inline-flex;
+      gap:10px;
+      align-items:center;
+      border-color: rgba(140,255,184,.18);
+    }
+    .btnMode{
+      font-weight:700;
+      border-color: rgba(255,91,122,.14);
+    }
+    .btnMode.on{
+      border-color: rgba(140,255,184,.25);
+      background: rgba(140,255,184,.08);
+    }
+
+    .sliderWrap{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      width: min(520px, 100%);
+    }
+    input[type="range"]{
+      width:100%;
+      accent-color: var(--accent);
+    }
+
+    .time{
+      font-variant-numeric: tabular-nums;
+      color: rgba(234,243,238,.88);
+      font-size: 12px;
+      min-width: 86px;
+      text-align:right;
+    }
+
+    .meta{
+      padding: 12px 14px 14px 14px;
+      border-top:1px solid rgba(255,255,255,.08);
+      color: rgba(234,243,238,.82);
+      font-size: 13px;
+      line-height:1.45;
+    }
+    .meta strong{ color: var(--ink); }
+    .meta em{ color: var(--muted); font-style:normal; }
+
+    /* RIGHT PANEL: MANIFEST / LYRICS HOOK LOOP */
+    .right{
+      padding: 14px;
+      display:grid;
+      gap:12px;
+    }
+    .hookBox{
+      border-radius: 16px;
+      background: rgba(255,255,255,.05);
+      border:1px solid rgba(255,255,255,.10);
+      padding:12px;
+      position:relative;
+      overflow:hidden;
+    }
+    .hookBox:before{
+      content:"";
+      position:absolute; inset:-40%;
+      background: radial-gradient(circle at 30% 30%, rgba(140,255,184,.16), transparent 40%),
+                  radial-gradient(circle at 70% 60%, rgba(255,91,122,.12), transparent 45%);
+      filter: blur(10px);
+      animation: drift 10s linear infinite;
+      opacity:.8;
+    }
+    @keyframes drift{
+      0%{ transform: translate3d(-2%, -1%, 0) rotate(0deg); }
+      50%{ transform: translate3d(2%, 2%, 0) rotate(6deg); }
+      100%{ transform: translate3d(-2%, -1%, 0) rotate(0deg); }
+    }
+    .hookText{
+      position:relative;
+      z-index:1;
+      display:grid;
+      gap:8px;
+    }
+    .hookLine{
+      font-weight:800;
+      letter-spacing:.4px;
+      font-size: 14px;
+    }
+    .hookLine span.good{ color: var(--accent); }
+    .hookLine span.bad{ color: var(--warn); }
+    .small{
+      font-size:12px;
+      color: rgba(234,243,238,.75);
+    }
+
+    .toggles{
+      display:flex;
+      gap:8px;
+      flex-wrap:wrap;
+    }
+
+    /* floating pollen / poison particles */
+    .floaties{
+      position:absolute;
+      inset:0;
+      pointer-events:none;
+      z-index:0;
+      opacity:.55;
+      mix-blend-mode: screen;
+    }
+
+    /* ACCESSIBILITY */
+    .sr{
+      position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <!-- ambient particles layer -->
+      <svg class="floaties" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <radialGradient id="pollen" cx="50%" cy="50%" r="60%">
+            <stop offset="0%" stop-color="rgba(140,255,184,.9)"/>
+            <stop offset="70%" stop-color="rgba(140,255,184,.15)"/>
+            <stop offset="100%" stop-color="rgba(140,255,184,0)"/>
+          </radialGradient>
+          <radialGradient id="poison" cx="50%" cy="50%" r="60%">
+            <stop offset="0%" stop-color="rgba(255,91,122,.85)"/>
+            <stop offset="70%" stop-color="rgba(255,91,122,.12)"/>
+            <stop offset="100%" stop-color="rgba(255,91,122,0)"/>
+          </radialGradient>
+        </defs>
+
+        <!-- pollen or poison dots (JS toggles opacity via CSS vars) -->
+        <g id="dots"></g>
+      </svg>
+
+      <div class="top">
+        <div class="title">
+          <h1>POISON / NATURAL</h1>
+          <div class="sub">Swamp-hop fingerpick · wobble-sub · spiritual garden war</div>
+        </div>
+        <div class="pillRow">
+          <div class="pill good">COHABITATE</div>
+          <div class="pill good">CO-CREATE</div>
+          <div class="pill good">PROCREATE</div>
+          <div class="pill bad">CONTROL SPRAY</div>
+          <div class="pill bad">POISON LOOP</div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="hud">
+          <!-- LEFT: VISUALIZER + PLAYER -->
+          <div class="panel">
+            <div class="viz" id="viz">
+              <canvas id="c"></canvas>
+
+              <!-- SVG overlay: garden vs poison -->
+              <svg class="overlay" viewBox="0 0 1000 600" aria-hidden="true">
+                <defs>
+                  <linearGradient id="soil" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="rgba(0,0,0,0)"/>
+                    <stop offset="55%" stop-color="rgba(0,0,0,.18)"/>
+                    <stop offset="100%" stop-color="rgba(0,0,0,.44)"/>
+                  </linearGradient>
+
+                  <filter id="glow">
+                    <feGaussianBlur stdDeviation="3" result="b"/>
+                    <feMerge>
+                      <feMergeNode in="b"/>
+                      <feMergeNode in="SourceGraphic"/>
+                    </feMerge>
+                  </filter>
+
+                  <path id="vinePath" d="M60,520 C140,470 170,430 250,420 C360,405 380,520 500,510 C640,500 650,390 760,390 C860,390 910,470 960,460"/>
+                </defs>
+
+                <!-- horizon haze -->
+                <rect x="0" y="0" width="1000" height="600" fill="url(#soil)"/>
+
+                <!-- vines animate when in NATURAL mode -->
+                <g id="garden" opacity="1" filter="url(#glow)">
+                  <path d="M0,500 C220,440 320,560 520,520 C720,480 800,420 1000,460 L1000,600 L0,600 Z"
+                        fill="rgba(140,255,184,.08)"/>
+
+                  <path d="M0,540 C240,520 360,590 560,560 C760,530 860,500 1000,520 L1000,600 L0,600 Z"
+                        fill="rgba(140,255,184,.05)"/>
+
+                  <use href="#vinePath" stroke="rgba(140,255,184,.35)" stroke-width="3" fill="none">
+                    <animate attributeName="stroke-dasharray" values="2,10;8,10;2,10" dur="2.4s" repeatCount="indefinite"/>
+                    <animate attributeName="opacity" values=".55;.95;.55" dur="3.4s" repeatCount="indefinite"/>
+                  </use>
+
+                  <!-- little “bugs” (cohabit) -->
+                  <g id="bugs" opacity=".9">
+                    <circle cx="180" cy="330" r="6" fill="rgba(140,255,184,.75)">
+                      <animate attributeName="cy" values="330;320;330" dur="2.2s" repeatCount="indefinite"/>
+                    </circle>
+                    <circle cx="210" cy="350" r="4" fill="rgba(140,255,184,.55)">
+                      <animate attributeName="cy" values="350;340;350" dur="1.8s" repeatCount="indefinite"/>
+                    </circle>
+                    <circle cx="720" cy="300" r="5" fill="rgba(140,255,184,.65)">
+                      <animate attributeName="cy" values="300;290;300" dur="2.6s" repeatCount="indefinite"/>
+                    </circle>
+                    <circle cx="760" cy="335" r="3.5" fill="rgba(140,255,184,.55)">
+                      <animate attributeName="cy" values="335;326;335" dur="1.9s" repeatCount="indefinite"/>
+                    </circle>
+                  </g>
+                </g>
+
+                <!-- poison spray / haze animates in POISON mode -->
+                <g id="tox" opacity="0" filter="url(#glow)">
+                  <path d="M0,460 C220,380 360,520 520,440 C700,350 820,360 1000,410 L1000,0 L0,0 Z"
+                        fill="rgba(255,91,122,.06)"/>
+
+                  <!-- spray can beam -->
+                  <g transform="translate(730 120) rotate(-12)">
+                    <rect x="0" y="0" width="110" height="46" rx="10" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.14)"/>
+                    <rect x="18" y="-18" width="74" height="24" rx="10" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.12)"/>
+                    <circle cx="92" cy="12" r="7" fill="rgba(255,91,122,.35)"/>
+                    <path d="M110,16 C160,10 200,30 240,22" stroke="rgba(255,91,122,.45)" stroke-width="6" fill="none" stroke-linecap="round">
+                      <animate attributeName="stroke-dasharray" values="0,200;120,200;0,200" dur="1.2s" repeatCount="indefinite"/>
+                    </path>
+                    <path d="M112,26 C170,40 210,24 260,36" stroke="rgba(255,91,122,.26)" stroke-width="4" fill="none" stroke-linecap="round">
+                      <animate attributeName="stroke-dasharray" values="0,240;140,240;0,240" dur="1.35s" repeatCount="indefinite"/>
+                    </path>
+                  </g>
+
+                  <!-- toxic ripples -->
+                  <circle cx="520" cy="250" r="40" fill="none" stroke="rgba(255,91,122,.22)" stroke-width="3">
+                    <animate attributeName="r" values="40;160" dur="2.2s" repeatCount="indefinite"/>
+                    <animate attributeName="opacity" values=".8;0" dur="2.2s" repeatCount="indefinite"/>
+                  </circle>
+                  <circle cx="520" cy="250" r="20" fill="none" stroke="rgba(255,91,122,.18)" stroke-width="2">
+                    <animate attributeName="r" values="20;140" dur="1.9s" repeatCount="indefinite"/>
+                    <animate attributeName="opacity" values=".7;0" dur="1.9s" repeatCount="indefinite"/>
+                  </circle>
+                </g>
+
+                <!-- center mantra line -->
+                <g opacity=".92">
+                  <text id="mantra" x="28" y="56" font-size="16" fill="rgba(234,243,238,.78)" letter-spacing=".8">
+                    POISON EAT POISON · NATURAL EAT NATURAL
+                  </text>
+                </g>
+              </svg>
+            </div>
+
+            <div class="controls">
+              <div class="row">
+                <button class="btnPlay" id="playBtn" type="button" aria-label="Play/Pause">
+                  <span id="playIcon">▶</span>
+                  <span id="playText">Play</span>
+                </button>
+
+                <button class="btnMode on" id="modeBtn" type="button" aria-label="Toggle mode">
+                  Mode: <span id="modeLabel">NATURAL</span>
+                </button>
+
+                <div class="time" id="time">0:00 / 0:00</div>
+              </div>
+
+              <div class="row">
+                <div class="sliderWrap">
+                  <span class="small">Seek</span>
+                  <input id="seek" type="range" min="0" max="1000" value="0" />
+                </div>
+                <div class="sliderWrap" style="max-width:260px">
+                  <span class="small">Vol</span>
+                  <input id="vol" type="range" min="0" max="1" step="0.01" value="0.9" />
+                </div>
+              </div>
+
+              <audio id="a" preload="metadata" crossorigin="anonymous">
+                <!-- TODO: set your audio file here -->
+                <source src="./poison-natural.mp3" type="audio/mpeg" />
+              </audio>
+            </div>
+
+            <div class="meta">
+              <strong>Garden rule:</strong> collaborate, cohabitate, co-create. <em>(Let life be messy and true.)</em><br/>
+              <strong>Poison rule:</strong> control, isolate, sterilize. <em>(Looks “clean,” feels dead.)</em>
+            </div>
+          </div>
+
+          <!-- RIGHT: HOOK / CHANT / NOTES -->
+          <div class="panel">
+            <div class="right">
+              <div class="hookBox">
+                <div class="hookText">
+                  <div class="hookLine">
+                    <span class="bad">POISON</span> eat <span class="bad">POISON</span> —
+                    <span class="good">NATURAL</span> eat <span class="good">NATURAL</span>
+                  </div>
+                  <div class="hookLine small">
+                    “They spray that control…” → “We co-create…” → breakdown chant loop.
+                  </div>
+                </div>
+              </div>
+
+              <div class="hookBox" style="padding:12px">
+                <div class="hookText">
+                  <div class="hookLine">Breakdown chant (loop + slow-down FX)</div>
+                  <div class="small">
+                    <div>NO POISON IN MY PLATE.</div>
+                    <div>NO POISON IN MY MIND.</div>
+                    <div>NO POISON IN MY GARDEN.</div>
+                    <div>I’M ON NATURE TIME.</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="hookBox" style="padding:12px">
+                <div class="hookText">
+                  <div class="hookLine">Visualizer tips</div>
+                  <div class="small">
+                    NATURAL mode = growth, pollen, bugs (cohabitate).<br/>
+                    POISON mode = spray haze, toxic ripples, harsher motion.
+                  </div>
+                </div>
+              </div>
+
+              <div class="toggles">
+                <span class="pill good">fingerpick</span>
+                <span class="pill good">wobble-sub</span>
+                <span class="pill">tape-slow</span>
+                <span class="pill bad">sterile-control</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // ====== setup dots (pollen/poison floaties) ======
+    const dots = document.getElementById('dots');
+    const DOT_COUNT = 46;
+    const rand = (a,b)=>a+Math.random()*(b-a);
+
+    for(let i=0;i<DOT_COUNT;i++){
+      const cx = rand(20,980);
+      const cy = rand(40,560);
+      const r  = rand(6,18);
+      const isPoison = Math.random() < 0.42;
+      const c = document.createElementNS("http://www.w3.org/2000/svg","circle");
+      c.setAttribute("cx", cx);
+      c.setAttribute("cy", cy);
+      c.setAttribute("r", r);
+      c.setAttribute("fill", isPoison ? "url(#poison)" : "url(#pollen)");
+      c.setAttribute("opacity", isPoison ? "0" : "0.9");
+      c.dataset.poison = isPoison ? "1" : "0";
+
+      const a1 = document.createElementNS("http://www.w3.org/2000/svg","animate");
+      a1.setAttribute("attributeName","cy");
+      a1.setAttribute("values", `${cy};${cy-rand(18,55)};${cy}`);
+      a1.setAttribute("dur", `${rand(4.5,9.5)}s`);
+      a1.setAttribute("repeatCount","indefinite");
+
+      const a2 = document.createElementNS("http://www.w3.org/2000/svg","animate");
+      a2.setAttribute("attributeName","opacity");
+      a2.setAttribute("values", isPoison ? "0;0;0" : "0.2;0.9;0.2");
+      a2.setAttribute("dur", `${rand(3.0,6.0)}s`);
+      a2.setAttribute("repeatCount","indefinite");
+
+      c.appendChild(a1); c.appendChild(a2);
+      dots.appendChild(c);
+    }
+
+    // ====== audio + analyzer ======
+    const audio = document.getElementById('a');
+    const playBtn = document.getElementById('playBtn');
+    const playIcon = document.getElementById('playIcon');
+    const playText = document.getElementById('playText');
+    const seek = document.getElementById('seek');
+    const vol = document.getElementById('vol');
+    const timeEl = document.getElementById('time');
+
+    const modeBtn = document.getElementById('modeBtn');
+    const modeLabel = document.getElementById('modeLabel');
+    const tox = document.getElementById('tox');
+    const garden = document.getElementById('garden');
+    const mantra = document.getElementById('mantra');
+
+    let isNatural = true;
+
+    function setMode(natural){
+      isNatural = natural;
+      modeLabel.textContent = natural ? "NATURAL" : "POISON";
+      modeBtn.classList.toggle("on", natural);
+
+      // SVG layers
+      garden.style.opacity = natural ? "1" : "0";
+      tox.style.opacity = natural ? "0" : "1";
+
+      // mantra tint
+      mantra.setAttribute("fill", natural ? "rgba(234,243,238,.78)" : "rgba(255,180,195,.78)");
+
+      // floaties swap
+      dots.querySelectorAll('circle').forEach(c=>{
+        const p = c.dataset.poison === "1";
+        c.setAttribute("opacity", (natural && !p) ? "0.9" : (!natural && p) ? "0.9" : "0");
+      });
+    }
+    setMode(true);
+
+    modeBtn.addEventListener('click', ()=> setMode(!isNatural));
+
+    vol.addEventListener('input', ()=> audio.volume = parseFloat(vol.value));
+    audio.volume = parseFloat(vol.value);
+
+    function fmtTime(s){
+      if(!isFinite(s)) return "0:00";
+      const m = Math.floor(s/60);
+      const r = Math.floor(s%60);
+      return `${m}:${String(r).padStart(2,'0')}`;
+    }
+
+    audio.addEventListener('loadedmetadata', ()=>{
+      timeEl.textContent = `0:00 / ${fmtTime(audio.duration)}`;
+    });
+
+    audio.addEventListener('timeupdate', ()=>{
+      if(!audio.duration) return;
+      const t = audio.currentTime;
+      timeEl.textContent = `${fmtTime(t)} / ${fmtTime(audio.duration)}`;
+      const v = Math.round((t / audio.duration) * 1000);
+      if(!seek.dragging) seek.value = String(v);
+    });
+
+    seek.addEventListener('pointerdown', ()=> seek.dragging = true);
+    seek.addEventListener('pointerup', ()=>{
+      seek.dragging = false;
+      if(audio.duration){
+        audio.currentTime = (parseInt(seek.value,10)/1000) * audio.duration;
+      }
+    });
+    seek.addEventListener('input', ()=>{
+      if(seek.dragging && audio.duration){
+        const t = (parseInt(seek.value,10)/1000) * audio.duration;
+        timeEl.textContent = `${fmtTime(t)} / ${fmtTime(audio.duration)}`;
+      }
+    });
+
+    async function togglePlay(){
+      try{
+        if(audio.paused){
+          await ensureAudioGraph();
+          await audio.play();
+          playIcon.textContent = "❚❚";
+          playText.textContent = "Pause";
+        }else{
+          audio.pause();
+          playIcon.textContent = "▶";
+          playText.textContent = "Play";
+        }
+      }catch(e){
+        console.warn(e);
+        // some mobile browsers need a direct user gesture (this click is one)
+      }
+    }
+    playBtn.addEventListener('click', togglePlay);
+
+    audio.addEventListener('ended', ()=>{
+      playIcon.textContent = "▶";
+      playText.textContent = "Play";
+    });
+
+    // ====== canvas visualizer ======
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d', { alpha: true });
+
+    function resize(){
+      const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      const r = canvas.getBoundingClientRect();
+      canvas.width = Math.floor(r.width * dpr);
+      canvas.height = Math.floor(r.height * dpr);
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    let ac, analyser, srcNode, data, freq, ready = false;
+
+    async function ensureAudioGraph(){
+      if(ready) return;
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      analyser = ac.createAnalyser();
+      analyser.fftSize = 2048;
+      analyser.smoothingTimeConstant = 0.78;
+
+      srcNode = ac.createMediaElementSource(audio);
+      srcNode.connect(analyser);
+      analyser.connect(ac.destination);
+
+      data = new Uint8Array(analyser.fftSize);
+      freq = new Uint8Array(analyser.frequencyBinCount);
+      ready = true;
+    }
+
+    // gentle “garden pulse” + “toxic ripples” behaviors
+    let t0 = performance.now();
+    function draw(){
+      const now = performance.now();
+      const dt = (now - t0) / 1000;
+      t0 = now;
+
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+
+      // background wash (mode-dependent)
+      ctx.clearRect(0,0,w,h);
+
+      // read audio data if playing
+      let bass = 0, mid = 0, tre = 0;
+      if(ready && !audio.paused){
+        analyser.getByteTimeDomainData(data);
+        analyser.getByteFrequencyData(freq);
+
+        // compute simple bands
+        const n = freq.length;
+        const bEnd = Math.floor(n*0.12);
+        const mEnd = Math.floor(n*0.45);
+        let sb=0, sm=0, st=0;
+        for(let i=0;i<bEnd;i++) sb += freq[i];
+        for(let i=bEnd;i<mEnd;i++) sm += freq[i];
+        for(let i=mEnd;i<n;i++) st += freq[i];
+        bass = sb / bEnd / 255;
+        mid  = sm / (mEnd-bEnd) / 255;
+        tre  = st / (n-mEnd) / 255;
+      }
+
+      // base glow
+      const glowA = isNatural ? 0.10 : 0.08;
+      ctx.fillStyle = isNatural
+        ? `rgba(140,255,184,${glowA + bass*0.18})`
+        : `rgba(255,91,122,${glowA + bass*0.18})`;
+      ctx.fillRect(0,0,w,h);
+
+      // waveform ribbon
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      const amp = 0.20 + bass*0.70;
+      for(let x=0;x<w;x++){
+        const i = Math.floor((x/w) * data.length);
+        const v = ready && !audio.paused ? (data[i] - 128) / 128 : Math.sin((x/w)*Math.PI*6 + now/650);
+        const y = (h*0.52) + v * (h*0.22) * amp;
+        if(x===0) ctx.moveTo(x,y);
+        else ctx.lineTo(x,y);
+      }
+      ctx.strokeStyle = isNatural
+        ? `rgba(234,243,238,${0.55 + mid*0.35})`
+        : `rgba(255,210,220,${0.50 + mid*0.35})`;
+      ctx.stroke();
+
+      // “soil” bar graph at bottom
+      const bars = 64;
+      const bw = w / bars;
+      for(let i=0;i<bars;i++){
+        const fi = Math.floor((i/bars) * freq.length);
+        const v = ready && !audio.paused ? (freq[fi] / 255) : 0.08 + 0.06*Math.sin(now/800 + i);
+        const bh = (h*0.30) * (0.20 + v*1.20);
+        ctx.fillStyle = isNatural
+          ? `rgba(140,255,184,${0.10 + v*0.32})`
+          : `rgba(255,91,122,${0.10 + v*0.32})`;
+        ctx.fillRect(i*bw, h - bh, bw*0.78, bh);
+      }
+
+      // mode signature accents
+      if(isNatural){
+        // pollen spirals
+        const count = 14;
+        for(let i=0;i<count;i++){
+          const px = (w*(i+1)/(count+1)) + Math.sin(now/900 + i)*12;
+          const py = h*0.26 + Math.cos(now/800 + i)*10;
+          const r = 8 + bass*26;
+          ctx.beginPath();
+          ctx.arc(px, py, r, 0, Math.PI*2);
+          ctx.strokeStyle = `rgba(140,255,184,${0.10 + tre*0.25})`;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+      } else {
+        // toxic ripples
+        const rip = 3;
+        for(let i=0;i<rip;i++){
+          const r = (now/6 + i*90) % 280;
+          ctx.beginPath();
+          ctx.arc(w*0.52, h*0.36, r, 0, Math.PI*2);
+          ctx.strokeStyle = `rgba(255,91,122,${0.20 - (r/280)*0.20 + bass*0.12})`;
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+        }
+      }
+
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+  </script>
+</body>
+</html>
